@@ -3,17 +3,102 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Block Dodger</title>
+<title>Bannerfall — Ember Isles Tactics</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E⚑%3C/text%3E%3C/svg%3E">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #11141b; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  /* Read aloud, never shown: the status line screen readers announce. */
-  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #14100d; color: #f3e9d2; font-family: Georgia, "Times New Roman", serif; overflow: hidden; }
+  #app { width: 1280px; height: 720px; margin: 0 auto; position: relative; background: radial-gradient(1200px 700px at 30% 0%, #2b2016, #14100d 70%); }
+  #topbar { height: 54px; display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 2px solid #6b4f2a; background: linear-gradient(#3a2a18, #241a10); }
+  #title { font-size: 26px; letter-spacing: 2px; color: #ffd98a; text-shadow: 0 2px 0 #000; white-space: nowrap; }
+  #title small { font-size: 13px; color: #c9a86a; letter-spacing: 3px; }
+  .pill { background: #1c140c; border: 1px solid #8a6a3b; border-radius: 999px; padding: 5px 12px; font-size: 15px; white-space: nowrap; }
+  .pill b { color: #ffd98a; }
+  #phasePill.player { border-color: #4da3ff; color: #bfe0ff; }
+  #phasePill.enemy { border-color: #ff5a4d; color: #ffc4bd; }
+  button { font-family: inherit; cursor: pointer; white-space: nowrap; background: linear-gradient(#7a5a2e, #57401f); color: #ffe9bb; border: 1px solid #c9a86a; border-radius: 8px; padding: 7px 12px; font-size: 14.5px; }
+  button:hover:not(:disabled) { filter: brightness(1.2); }
+  button:disabled { opacity: .38; cursor: default; }
+  button.primary { background: linear-gradient(#b33a2b, #7e2418); border-color: #ffb199; font-weight: bold; }
+  #layout { display: flex; height: 666px; }
+  #boardWrap { padding: 10px 0 0 12px; }
+  #board { display: block; border: 3px solid #6b4f2a; border-radius: 6px; box-shadow: 0 10px 30px #000a; cursor: pointer; background: #20301c; }
+  #turnStrip { margin-top: 8px; width: 754px; display: flex; gap: 5px; align-items: center; min-height: 34px; }
+  #turnStrip .lbl { font-size: 13px; color: #c9a86a; letter-spacing: 1px; margin-right: 2px; }
+  .chip { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: bold; border: 2px solid #0009; color: #fff; text-shadow: 0 1px 2px #000; position: relative; }
+  .chip.done { opacity: .32; filter: grayscale(.8); }
+  .chip.sel { outline: 3px solid #fff; }
+  .chip.foe { border-radius: 8px; }
+  #side { flex: 1; padding: 10px 12px 8px 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .panel { background: #211810ee; border: 1px solid #6b4f2a; border-radius: 10px; padding: 9px 12px; }
+  #objective h2 { font-size: 18px; color: #ffd98a; }
+  #objective p { font-size: 14.5px; line-height: 1.35; color: #e8d9b8; }
+  #unitCard { min-height: 104px; }
+  #unitCard h3 { font-size: 19px; }
+  #unitCard .sub { font-size: 13.5px; color: #c9a86a; }
+  .statGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px 8px; margin-top: 6px; font-size: 14px; }
+  .statGrid b { color: #ffd98a; }
+  .hpbar { height: 12px; background: #3a0f0c; border: 1px solid #000; border-radius: 6px; overflow: hidden; margin-top: 5px; position: relative; }
+  .hpbar i { display: block; height: 100%; background: linear-gradient(90deg, #57c84d, #a8e063); }
+  .hpbar span { position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 12px; color: #fff; text-shadow: 0 1px 2px #000; font-weight: bold; }
+  #actions { display: flex; flex-wrap: wrap; gap: 7px; }
+  #actions button { flex: 1 1 30%; font-size: 15px; padding: 9px 6px; }
+  #forecast { display: none; border-color: #ff8a5c; background: #2c170fee; }
+  #forecast h3 { color: #ffb199; font-size: 17px; }
+  #forecast .row { display: flex; justify-content: space-between; font-size: 15px; padding: 1px 0; }
+  #forecast .why { font-size: 13px; color: #d8b98a; font-style: italic; }
+  #log { flex: 1; overflow-y: auto; font-size: 13.5px; line-height: 1.45; min-height: 60px; }
+  #log .good { color: #9fe870; } #log .bad { color: #ff9a8a; } #log .info { color: #9fd0ff; }
+  #legend { font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 4px 10px; color: #d8c9a3; }
+  #banner { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; pointer-events: none; z-index: 30; }
+  #banner div { font-size: 54px; letter-spacing: 4px; color: #ffd98a; text-shadow: 0 4px 0 #000, 0 0 40px #b33a2b; background: #000a; padding: 14px 60px; border-top: 3px solid #c9a86a; border-bottom: 3px solid #c9a86a; }
+  #overlay { position: absolute; inset: 0; z-index: 40; display: none; background: #171208; padding: 22px 56px; overflow-y: auto; }
+  #overlay h1 { font-size: 46px; color: #ffd98a; letter-spacing: 3px; text-align: center; text-shadow: 0 4px 0 #000; }
+  #overlay .tag { text-align: center; color: #c9a86a; font-size: 17px; margin: 4px 0 18px; font-style: italic; }
+  .missions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .mission { background: linear-gradient(#2e2114, #1d140c); border: 2px solid #6b4f2a; border-radius: 12px; padding: 14px; cursor: pointer; }
+  .mission:hover { border-color: #ffd98a; }
+  .mission.locked { opacity: .45; cursor: default; }
+  .mission h3 { color: #ffd98a; font-size: 19px; }
+  .mission p { font-size: 14px; line-height: 1.4; color: #e8d9b8; margin-top: 5px; }
+  .mission .obj { color: #9fd0ff; font-size: 13px; margin-top: 7px; letter-spacing: 1px; }
+  .howto { margin-top: 14px; font-size: 14px; line-height: 1.45; color: #e8d9b8; columns: 2; column-gap: 44px; }
+  .howto b { color: #ffd98a; }
+  #tooltip { position: absolute; z-index: 50; pointer-events: none; background: #100c08f2; border: 1px solid #c9a86a; border-radius: 8px; padding: 7px 10px; font-size: 13.5px; line-height: 1.4; display: none; max-width: 260px; }
+  .kbd { background: #000; border: 1px solid #8a6a3b; border-bottom-width: 3px; border-radius: 4px; padding: 0 5px; font-size: 12px; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Block Dodger: move the paddle left and right to dodge falling blocks and catch coins"></canvas>
-<p id="status" role="status" aria-live="polite"></p>
-<script type="module" src="./src/main.js"></script>
+<div id="app">
+  <div id="topbar">
+    <div id="title">⚑ BANNERFALL <small>EMBER ISLES TACTICS</small></div>
+    <div class="pill" id="missionPill">Mission <b>1</b></div>
+    <div class="pill" id="roundPill">Round <b>1</b></div>
+    <div class="pill player" id="phasePill">Your phase</div>
+    <div style="flex:1"></div>
+    <button id="helpBtn">? How to play</button>
+    <button id="muteBtn">🔊 Sound</button>
+    <button id="menuBtn">☰ Campaign</button>
+    <button id="endTurnBtn" class="primary">End turn ⏎</button>
+  </div>
+  <div id="layout">
+    <div id="boardWrap">
+      <canvas id="board" width="754" height="580"></canvas>
+      <div id="turnStrip"><span class="lbl">TURN ORDER</span></div>
+    </div>
+    <div id="side">
+      <div class="panel" id="objective"><h2></h2><p></p></div>
+      <div class="panel" id="unitCard"></div>
+      <div id="actions"></div>
+      <div class="panel" id="forecast"></div>
+      <div class="panel" id="legend"></div>
+      <div class="panel" id="log"></div>
+    </div>
+  </div>
+  <div id="banner"><div></div></div>
+  <div id="overlay"></div>
+  <div id="tooltip"></div>
+</div>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>
